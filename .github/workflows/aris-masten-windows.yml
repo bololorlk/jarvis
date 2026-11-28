@@ -1,4 +1,4 @@
-name: ARIS MASTEN Windows build
+name: ARIS Windows build
 on:
   workflow_dispatch:
   push:
@@ -28,12 +28,12 @@ jobs:
       - name: Build desktop EXE
         shell: pwsh
         run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --name ARIS-MASTEN --paths . --collect-all vosk --collect-all sounddevice --collect-all edge_tts aris_masten/desktop.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name ARIS --paths . --collect-all vosk --collect-all sounddevice --collect-all edge_tts aris_masten/desktop.py
       - name: Verify executable exists
         shell: pwsh
         run: |
-          if (!(Test-Path "dist/ARIS-MASTEN.exe")) { throw "EXE missing after build" }
-          $size = (Get-Item "dist/ARIS-MASTEN.exe").Length
+          if (!(Test-Path "dist/ARIS.exe")) { throw "EXE missing after build" }
+          $size = (Get-Item "dist/ARIS.exe").Length
           if ($size -lt 1000000) { throw "EXE unexpectedly small: $size bytes" }
           Write-Host "EXE verified: $size bytes"
           python -c "from pathlib import Path; import ast; [ast.parse(p.read_text(encoding='utf-8')) for p in Path('aris_masten').glob('*.py')]; print('Python source syntax verified')"
@@ -42,10 +42,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "aris-masten-build-${{ github.run_number }}"
+          $tag = "aris-build-${{ github.run_number }}"
           gh release view $tag --repo "${{ github.repository }}" *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag "dist/ARIS-MASTEN.exe" --clobber --repo "${{ github.repository }}"
+            gh release upload $tag "dist/ARIS.exe" --clobber --repo "${{ github.repository }}"
           } else {
-            gh release create $tag "dist/ARIS-MASTEN.exe" --repo "${{ github.repository }}" --title "ARIS / MASTEN Windows - Build ${{ github.run_number }}" --notes "Requires Ollama and qwen2.5:3b. Download the EXE directly." --latest
+            gh release create $tag "dist/ARIS.exe" --repo "${{ github.repository }}" --title "ARIS Windows - Build ${{ github.run_number }}" --notes "Requires Ollama and qwen2.5:3b. Download the EXE directly." --latest
           }
