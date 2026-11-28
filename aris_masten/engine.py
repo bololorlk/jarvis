@@ -20,14 +20,14 @@ HISTORY = ROOT / "history.json"
 MODEL = os.environ.get("ARIS_MODEL", "qwen2.5:3b")
 BASE = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
 SYSTEM = {
-    "ARIS": "Você é ARIS, assistente técnico profissional focado em computadores, programação, segurança digital, produtividade, projetos de software e trabalho. Ajude a planejar, diagnosticar e explicar com precisão. Responda em português brasileiro, objetivamente, em até três frases. Nunca exponha raciocínio interno. Não alegue ter executado ações sem ferramentas.",
+     "ARIS": "Você é ARIS, assistente pessoal e técnico brasileiro. Adapte o tom ao contexto: profissional no trabalho, casual no cotidiano. Responda em português brasileiro. Nunca alegue ter executado ações sem ferramentas.",
     "MASTEN": "Você é MASTEN, assistente pessoal brasileiro, jovem e amigável, focado em moda, combinações de roupas, música, jogos, anime, entretenimento, cultura e assuntos do dia a dia. Tenha opiniões próprias fundamentadas e não concorde automaticamente. Use gírias naturais com moderação, seja sincero e direto. Responda em português brasileiro, em até três frases. Não exponha raciocínio interno. Não alegue ações não executadas.",
 }
 
 def load_history():
     try:
         data = json.loads(HISTORY.read_text(encoding="utf-8"))
-        return {p: list(data.get(p, []))[-12:] for p in SYSTEM}
+        return {p: list(data.get(p, []))[-200:] for p in SYSTEM}
     except (OSError, ValueError, TypeError):
         return {p: [] for p in SYSTEM}
 
@@ -102,7 +102,7 @@ def ask(profile: str, prompt: str) -> str:
     history[profile] = (history[profile] + [
         {"role": "user", "content": prompt},
         {"role": "assistant", "content": answer}
-    ])[-8:]
+    ])[-200:]
     save_history(history)
     return answer
 
@@ -110,6 +110,8 @@ def read_only_tool(prompt: str) -> str | None:
     """Only deterministic local reads. No shell injection or file mutation."""
     text = prompt.lower().strip()
     now = datetime.datetime.now()
+    if re.fullmatch(r"(bom dia|boa tarde|boa noite)[!. ]*", text):
+        return f"{text.capitalize()}! Agora são {now:%H:%M}, dia {now:%d/%m/%Y}. Estou pronto para ajudar. Clima, notícias e agenda ainda não estão conectados."
     if re.search(r"\b(que horas|hora atual|horário agora)\b", text):
         return f"Agora são {now:%H:%M}."
     if re.search(r"\b(que dia|data de hoje|dia de hoje)\b", text):
