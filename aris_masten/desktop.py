@@ -22,7 +22,7 @@ BG, PANEL, BLUE, PURPLE, WHITE = "#050914", "#0d1729", "#27baff", "#aa82ff", "#e
 class Desktop:
     def __init__(self):
         self.root = tk.Tk()
-        self.root.title("ARIS / MASTEN | Neural Desktop")
+        self.root.title("ARIS | Neural Desktop")
         self.root.geometry("1000x680")
         self.root.minsize(780, 540)
         self.root.configure(bg=BG)
@@ -34,6 +34,10 @@ class Desktop:
         self.logs = {"ARIS": [], "MASTEN": []}
         self.play_process = None
         self._build()
+        self.phase = 0
+        self.auto = True
+        self.root.after(100, self.animate)
+        self.root.after(500, self.auto_listen)
         self.root.after(80, self.poll)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
 
@@ -41,7 +45,7 @@ class Desktop:
         self.root.configure(bg=BG)
         self.header = tk.Frame(self.root, bg=BG)
         self.header.pack(fill="x", padx=30, pady=(20, 8))
-        tk.Label(self.header, text="A / M   •   NEURAL SYSTEMS",
+        tk.Label(self.header, text="ARIS   •   NEURAL SYSTEMS",
                  fg="#91a9bd", bg=BG, font=("Consolas", 12, "bold")).pack(side="left")
         self.status = tk.Label(self.header, text="● ONLINE", fg=BLUE, bg=BG,
                                font=("Consolas", 10, "bold"))
@@ -51,7 +55,7 @@ class Desktop:
         self.tabs = tk.Frame(self.root, bg=BG)
         self.tabs.pack(fill="x", padx=30, pady=(5, 0))
         self.tab_buttons = {}
-        for name in ("ARIS", "MASTEN"):
+        for name in ("ARIS",):
             color = BLUE if name == "ARIS" else PURPLE
             btn = tk.Button(self.tabs, text=("01  " if name == "ARIS" else "02  ") + name,
                             command=lambda p=name: self.switch_profile(p),
@@ -78,8 +82,8 @@ class Desktop:
 
         self.controls = tk.Frame(self.root, bg=BG)
         self.controls.pack(fill="x", padx=30, pady=(8, 22))
-        self.listen_btn = tk.Button(self.controls, text="🎙 FALAR",
-                                    command=self.listen, bg="#173650", fg=WHITE,
+        self.listen_btn = tk.Button(self.controls, text="MIC AUTOMÁTICO",
+                                    command=self.toggle_mic, bg="#173650", fg=WHITE,
                                     relief="flat", font=("Segoe UI", 11, "bold"),
                                     padx=15, pady=12)
         self.listen_btn.pack(side="left", padx=(0, 8))
@@ -94,7 +98,7 @@ class Desktop:
                   bg="#26364c", fg=WHITE, relief="flat",
                   font=("Segoe UI", 10), padx=9, pady=12).pack(side="left", padx=(8, 0))
         self.switch_profile("ARIS")
-        self.append("SISTEMA", "Pronto. Escolha ARIS ou MASTEN e fale ou digite.")
+        self.append("SISTEMA", "Pronto. Diga ARIS seguido do seu pedido.")
 
     def switch_profile(self, profile):
         if self.busy:
@@ -122,6 +126,20 @@ class Desktop:
         self.output.configure(state="disabled")
         self.output.see("end")
 
+    def toggle_mic(self):
+        self.auto = not self.auto
+        self.listen_btn.configure(text="MIC AUTOMÁTICO" if self.auto else "MIC PAUSADO")
+
+    def auto_listen(self):
+        if self.auto and not self.busy and not getattr(self, "speaking", False):
+            self.listen()
+        self.root.after(400, self.auto_listen)
+
+    def animate(self):
+        self.phase += 0.045
+        self.draw()
+        self.root.after(65, self.animate)
+
     def draw(self):
         import math
         c = self.canvas
@@ -129,6 +147,21 @@ class Desktop:
         w, h = max(c.winfo_width(), 720), max(c.winfo_height(), 245)
         accent = BLUE if self.profile == "ARIS" else PURPLE
         x, y = w * .52, h * .53
+        phase = getattr(self, "phase", 0)
+        for gx in range(0, w, 32):
+            c.create_line(gx, 0, gx, h, fill="#0b1b2c")
+        for gy in range(0, h, 32):
+            c.create_line(0, gy, w, gy, fill="#0b1b2c")
+        for i in range(180):
+            z = 1 - 2 * (i + .5) / 180
+            a = i * 2.399963 + phase
+            r = math.sqrt(1-z*z)
+            px = x + 77*r*math.cos(a)
+            py = y + 77*z
+            depth = r*math.sin(a)
+            if depth > -.15:
+                size = 1.2 + max(0,depth)*1.8
+                c.create_oval(px-size,py-size,px+size,py+size,fill="#38c8ff" if depth>.5 else "#17658e",outline="")
         # Restrained HUD: precise outlines, concentric core, side telemetry.
         c.create_line(12, 12, 175, 12, fill="#25485c", width=2)
         c.create_line(12, 12, 12, 62, fill="#25485c", width=2)
@@ -143,14 +176,14 @@ class Desktop:
                           outline=accent if radius in (94, 63) else "#24475a",
                           width=2 if radius == 63 else 1)
         for i in range(48):
-            angle = i * 2 * math.pi / 48
+            angle = i * 2 * math.pi / 48 + phase
             r1, r2 = (99, 105) if i % 4 else (99, 111)
             c.create_line(x+math.cos(angle)*r1, y+math.sin(angle)*r1,
                           x+math.cos(angle)*r2, y+math.sin(angle)*r2,
                           fill=accent if i % 4 == 0 else "#315267")
-        c.create_oval(x-32, y-32, x+32, y+32, fill="#102c40",
+        c.create_oval(x-32, y-32, x+32, y+32, fill="",
                       outline=accent, width=3)
-        c.create_oval(x-14, y-14, x+14, y+14, fill=accent, outline="")
+        c.create_oval(x-14, y-14, x+14, y+14, fill="", outline=accent)
         c.create_text(30, 53, text="VOICE ASSISTANT", anchor="w",
                       fill="#7195ab", font=("Consolas", 10))
         c.create_text(30, 99, text=self.profile, anchor="w",
@@ -187,7 +220,7 @@ class Desktop:
             return
         self.busy = True
         self.set_status("OUVINDO 8 SEGUNDOS")
-        self.listen_btn.configure(state="disabled")
+        
         def work():
             try:
                 text, diagnostics = voice.listen_once(str(VOSK), seconds=8)
@@ -204,14 +237,7 @@ class Desktop:
             self.append("SISTEMA", "Ainda processando. Aguarde.")
             return
         normalized = text.lower().strip()
-        if re.search(r"\b(masten)\b", normalized):
-            self.switch_profile("MASTEN")
-            text = re.sub(r"\bmasten\b", "", text, flags=re.I).strip(" ,.!?")
-            self.draw()
-        elif re.search(r"\b(aris|áris)\b", normalized):
-            self.switch_profile("ARIS")
-            text = re.sub(r"\b(aris|áris)\b", "", text, flags=re.I).strip(" ,.!?")
-            self.draw()
+        text = re.sub(r"^\s*(aris|áris)\b", "", text, flags=re.I).strip(" ,.!?")
         if not text:
             text = "Me cumprimente brevemente."
         self.append("VOCÊ", text)
@@ -233,6 +259,7 @@ class Desktop:
         threading.Thread(target=work, daemon=True).start()
 
     def speak(self, profile, text):
+        self.speaking = True
         def work():
             try:
                 mp3 = voice.speak(profile, text)
@@ -246,9 +273,12 @@ class Desktop:
                 code = mci(f'open "{mp3}" type mpegvideo alias {alias}', None, 0, None)
                 if code:
                     raise RuntimeError(f"Windows MCI open error {code}")
-                mci(f"play {alias}", None, 0, None)
+                mci(f"play {alias} wait", None, 0, None)
+                mci(f"close {alias}", None, 0, None)
             except Exception as exc:
                 self.events.put(("voice_error", str(exc)))
+            finally:
+                self.events.put(("voice_done",))
         threading.Thread(target=work, daemon=True).start()
 
     def stop_audio(self):
@@ -263,12 +293,12 @@ class Desktop:
                 kind, *args = self.events.get_nowait()
                 if kind == "heard":
                     self.busy = False
-                    self.listen_btn.configure(state="normal")
+                    
                     text, diagnostics = args
                     self.append("MIC", f"Reconhecido: {text or '(nenhuma palavra)'} | "
                                 f"Entrada: {diagnostics['device']} | Pico: {diagnostics['peak']}")
                     self.set_status("PRONTO")
-                    if text:
+                    if text and re.match(r"^\s*(aris|áris)\b", text, re.I):
                         self.submit(text)
                 elif kind == "answer":
                     profile, answer = args
@@ -289,6 +319,8 @@ class Desktop:
                     else:
                         self.append("SISTEMA", "Ação cancelada.")
                     self.set_status("PRONTO")
+                elif kind == "voice_done":
+                    self.speaking = False
                 elif kind == "voice_error":
                     self.append("VOZ", "Falha na síntese/reprodução: " + args[0])
                 elif kind == "error":
